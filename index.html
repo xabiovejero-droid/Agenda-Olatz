@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6d4fc2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<title>Agenda de Olatz</title>
+<style>
+  :root {
+    --fondo: #f6f4fb; --papel: #fff; --texto: #2a2638; --suave: #8a8599; --borde: #e6e2ef;
+    --acento: #6d4fc2; --hoy: #ff5a5f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--papel); border-bottom: 1px solid var(--borde); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 20px; margin: 0 12px 0 0; color: var(--acento); }
+  .anio { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600; }
+  button { font: inherit; border: 1px solid var(--borde); background: var(--papel); border-radius: 8px; padding: 6px 12px; cursor: pointer; color: var(--texto); }
+  button:hover { border-color: var(--acento); }
+  button.principal { background: var(--acento); color: #fff; border-color: var(--acento); }
+  button.peligro { color: #c0392b; }
+  input, select, textarea { font: inherit; border: 1px solid var(--borde); border-radius: 8px; padding: 7px 9px; width: 100%; background: #fff; color: var(--texto); }
+  #buscar { width: 220px; margin-left: auto; }
+  main { display: grid; grid-template-columns: 1fr 360px; gap: 16px; padding: 16px 20px; align-items: start; }
+  #meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; user-select: none; }
+  .mes { background: var(--papel); border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
+  .mes h2 { font-size: 15px; margin: 0 0 6px 4px; text-transform: capitalize; }
+  .rejilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cab { font-size: 11px; color: var(--suave); text-align: center; padding: 2px 0; }
+  .dia { position: relative; min-height: 34px; border-radius: 6px; padding: 2px 3px; cursor: pointer; font-size: 12px; border: 1px solid transparent; }
+  .dia:hover { border-color: var(--acento); }
+  .dia.finde .n { color: var(--suave); }
+  .dia.hoy .n { background: var(--hoy); color: #fff; border-radius: 10px; padding: 0 5px; }
+  .dia.sel { outline: 2px solid var(--acento); }
+  .dia.rango { background: #ddd3fa !important; }
+  .dia.oculto { opacity: .25; }
+  .barras { position: absolute; left: 2px; right: 2px; bottom: 2px; display: flex; flex-direction: column; gap: 1px; }
+  .barras i { display: block; height: 4px; border-radius: 2px; }
+  aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 92px); overflow: auto; }
+  .caja { background: var(--papel); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; }
+  .caja h3 { margin: 0 0 8px; font-size: 15px; }
+  .evento { display: flex; gap: 8px; padding: 7px 6px; border-radius: 8px; cursor: pointer; align-items: flex-start; }
+  .evento:hover { background: var(--fondo); }
+  .evento .punto { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .evento .t { font-weight: 600; }
+  .evento .s { font-size: 12px; color: var(--suave); }
+  .vacio { color: var(--suave); font-size: 13px; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; }
+  .leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: -1px; }
+  .cifras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cifra { background: var(--fondo); border-radius: 8px; padding: 8px; }
+  .cifra b { display: block; font-size: 20px; }
+  .cifra span { font-size: 12px; color: var(--suave); }
+  .pista { font-size: 12px; color: var(--suave); margin-top: 6px; }
+  dialog { border: none; border-radius: 14px; padding: 18px 20px; width: 440px; max-width: 95vw; box-shadow: 0 10px 40px #0003; }
+  dialog::backdrop { background: #2a263866; }
+  dialog h3 { margin: 0 0 12px; }
+  .campo { margin-bottom: 10px; }
+  .campo label { display: block; font-size: 12px; color: var(--suave); margin-bottom: 3px; }
+  .fila { display: flex; gap: 10px; }
+  .fila > * { flex: 1; }
+  .tipos { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tipos button { border-left: 6px solid var(--c); }
+  .tipos button.activo { background: var(--c); color: #fff; }
+  .botones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .botones .izq { margin-right: auto; }
+
+  /* ---------- móvil ---------- */
+  @media (max-width: 800px) {
+    header { position: static; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+    header h1 { flex: 1; font-size: 18px; margin: 0; }
+    #btnAjustes { order: 1; }
+    .anio { order: 2; font-size: 18px; }
+    #btnHoy { order: 3; }
+    #btnNuevo { order: 4; margin-left: auto; }
+    #buscar { order: 5; width: 100%; margin: 0; }
+    main { grid-template-columns: 1fr; padding: 10px 10px 230px; gap: 12px; }
+    #meses { grid-template-columns: 1fr; }
+    .dia { min-height: 42px; font-size: 14px; }
+    .dia:hover { border-color: transparent; }
+    aside { position: static; max-height: none; overflow: visible; }
+    /* el día elegido queda fijo abajo, como una bandeja */
+    #cajaDia { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 210px; overflow: auto;
+      border-radius: 16px 16px 0 0; box-shadow: 0 -4px 20px #0002; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .evento { padding: 9px 6px; }
+    input, select, textarea { font-size: 16px; }
+    button { padding: 8px 12px; }
+    dialog { width: 100%; max-height: 92vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Agenda de Olatz</h1>
+  <div class="anio"><button id="ant">‹</button><span id="anioTxt"></span><button id="sig">›</button></div>
+  <button id="btnHoy">Hoy</button>
+  <button class="principal" id="btnNuevo">+ Nuevo evento</button>
+  <input id="buscar" type="search" placeholder="Buscar (festival, productora…)">
+  <button id="btnAjustes" title="Ajustes y copia de seguridad">⚙</button>
+</header>
+<main>
+  <section id="meses"></section>
+  <aside>
+    <div class="caja" id="cajaDia"></div>
+    <div class="caja" id="cajaBusqueda" hidden></div>
+    <div class="caja" id="cajaProximos"></div>
+    <div class="caja" id="cajaResumen"></div>
+    <div class="caja"><div class="leyenda" id="leyenda"></div>
+      <div class="pista">Pulsa un día para verlo. Para varios días seguidos (un festival, un trabajo de 15 días, unas vacaciones…): en el ordenador, arrastra de un día a otro; en el móvil, pon el «Hasta» al apuntarlo.</div></div>
+  </aside>
+</main>
+
+<dialog id="dlgEvento">
+  <form method="dialog" id="formEvento">
+    <h3 id="dlgTitulo">Nuevo evento</h3>
+    <div class="campo"><label>Qué es</label><input id="fTitulo" required placeholder="Ej.: Festival BBK Live, Rodaje con productora X…"></div>
+    <div class="campo"><label>Tipo</label><div class="tipos" id="fTipos"></div></div>
+    <div class="fila">
+      <div class="campo"><label>Desde</label><input type="date" id="fDesde" required></div>
+      <div class="campo"><label>Hasta</label><input type="date" id="fHasta" required></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label>Hora (opcional)</label><input type="time" id="fHora"></div>
+      <div class="campo"><label>Lugar o cliente</label><input id="fLugar"></div>
+    </div>
+    <div class="campo" id="campoCobro"><label>Cobro</label>
+      <select id="fCobro"><option value="">—</option><option value="PENDIENTE">Pendiente de facturar</option><option value="FACTURADO">Facturado, sin cobrar</option><option value="COBRADO">Cobrado</option></select></div>
+    <div class="campo"><label>Notas</label><textarea id="fNotas" rows="3"></textarea></div>
+    <div class="botones">
+      <button type="button" class="peligro izq" id="btnBorrar">Borrar</button>
+      <button type="button" id="btnCancelar">Cancelar</button>
+      <button type="submit" class="principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgAjustes">
+  <h3>Ajustes</h3>
+  <div class="campo"><label>Nombre</label><input id="aNombre"></div>
+  <p class="pista">Los datos se guardan solo en este ordenador, dentro del navegador. Guarda una copia de vez en cuando.</p>
+  <div class="botones" style="justify-content:flex-start;flex-wrap:wrap">
+    <button id="btnExportar">Guardar copia</button>
+    <button id="btnImportar">Recuperar copia</button>
+    <button class="peligro" id="btnBorrarTodo">Borrar todos mis datos</button>
+  </div>
+  <input type="file" id="fichero" accept=".json" hidden>
+  <div class="botones"><button class="principal" id="btnCerrarAjustes">Cerrar</button></div>
+</dialog>
+
+<script>
+const TIPOS = {
+  TRABAJO:      { n: "Trabajo",      c: "#3b82f6", cobro: true },
+  FESTIVAL:     { n: "Festival",     c: "#a855f7", cobro: true },
+  VACACIONES:   { n: "Vacaciones",   c: "#22c55e" },
+  RECORDATORIO: { n: "Recordatorio", c: "#f59e0b" },
+  PERSONAL:     { n: "Personal",     c: "#ec4899" },
+  OTRO:         { n: "Otro",         c: "#64748b" },
+};
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const COBRO = { PENDIENTE: "pendiente de facturar", FACTURADO: "facturado, sin cobrar", COBRADO: "cobrado" };
+const CLAVE = "agenda-olatz-v1";
+
+// ---------- fechas ("AAAA-MM-DD") ----------
+const pad = n => String(n).padStart(2, "0");
+const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const utc = f => Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10));
+const sumaDias = (f, n) => new Date(utc(f) + n * 86400000).toISOString().slice(0, 10);
+const dow = f => (new Date(utc(f)).getUTCDay() + 6) % 7; // 0 = lunes
+const diasMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const diasEntre = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
+const hoyLocal = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+const corta = f => `${+f.slice(8)} ${MESES[+f.slice(5, 7) - 1].slice(0, 3)}`;
+const rangoTxt = e => e.desde === e.hasta ? corta(e.desde) : `${corta(e.desde)} – ${corta(e.hasta)} (${diasEntre(e.desde, e.hasta) + 1} días)`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- datos ----------
+let datos = { nombre: "Olatz", eventos: [] };
+try { Object.assign(datos, JSON.parse(localStorage.getItem(CLAVE)) || {}); } catch {}
+const guardar = () => localStorage.setItem(CLAVE, JSON.stringify(datos));
+
+let hoy = hoyLocal();
+let anio = +hoy.slice(0, 4);
+let sel = hoy;
+let busqueda = "";
+let editando = null;
+
+const $ = id => document.getElementById(id);
+
+function eventosPorDia(y) {
+  const ini = iso(y, 1, 1), fin = iso(y, 12, 31), mapa = {};
+  for (const e of datos.eventos) {
+    if (e.hasta < ini || e.desde > fin) continue;
+    for (let f = e.desde < ini ? ini : e.desde; f <= e.hasta && f <= fin; f = sumaDias(f, 1)) (mapa[f] ||= []).push(e);
+  }
+  for (const k in mapa) mapa[k].sort((a, b) => a.desde.localeCompare(b.desde) || (a.hora || "").localeCompare(b.hora || ""));
+  return mapa;
+}
+const coincide = e => !busqueda || `${e.titulo} ${e.lugar} ${e.notas} ${TIPOS[e.tipo].n}`.toLowerCase().includes(busqueda);
+
+// ---------- pintar ----------
+function pintar() {
+  hoy = hoyLocal();
+  $("titulo").textContent = "Agenda de " + (datos.nombre || "Olatz");
+  document.title = $("titulo").textContent;
+  $("anioTxt").textContent = anio;
+  const mapa = eventosPorDia(anio);
+  let html = "";
+  for (let m = 1; m <= 12; m++) {
+    html += `<div class="mes" id="mes${m}"><h2>${MESES[m - 1]}</h2><div class="rejilla">` +
+      ["L","M","X","J","V","S","D"].map(d => `<div class="cab">${d}</div>`).join("") +
+      "<div></div>".repeat(dow(iso(anio, m, 1)));
+    for (let d = 1; d <= diasMes(anio, m); d++) {
+      const f = iso(anio, m, d), evs = mapa[f] || [];
+      const cls = ["dia", dow(f) >= 5 && "finde", f === hoy && "hoy", f === sel && "sel",
+        busqueda && !evs.some(coincide) && "oculto"].filter(Boolean).join(" ");
+      const fondo = evs.length ? `background:${TIPOS[evs[0].tipo].c}26` : "";
+      const barras = evs.slice(0, 3).map(e => `<i style="background:${TIPOS[e.tipo].c}"></i>`).join("");
+      const tip = evs.map(e => (e.hora ? e.hora + " " : "") + e.titulo).join("\n");
+      html += `<div class="${cls}" data-f="${f}" style="${fondo}" title="${esc(tip)}"><span class="n">${d}</span><div class="barras">${barras}</div></div>`;
+    }
+    html += "</div></div>";
+  }
+  $("meses").innerHTML = html;
+  pintarLateral(mapa);
+}
+
+function filaEvento(e, extra = "") {
+  const sub = [rangoTxt(e), e.hora, e.lugar, TIPOS[e.tipo].cobro && e.cobro && COBRO[e.cobro]].filter(Boolean).join(" · ");
+  return `<div class="evento" data-id="${e.id}"><span class="punto" style="background:${TIPOS[e.tipo].c}"></span>
+    <div><div class="t">${esc(e.titulo)}</div><div class="s">${esc(sub)}${extra}</div></div></div>`;
+}
+
+function pintarLateral(mapa) {
+  // Día seleccionado
+  const evs = sel.startsWith(String(anio)) ? (mapa[sel] || []) : datos.eventos.filter(e => e.desde <= sel && sel <= e.hasta);
+  const nomDia = new Date(utc(sel)).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  $("cajaDia").innerHTML = `<h3 style="text-transform:capitalize">${nomDia}</h3>` +
+    (evs.length ? evs.map(e => filaEvento(e)).join("") : `<div class="vacio">Nada apuntado.</div>`) +
+    `<div style="margin-top:8px"><button id="btnAñadirDia">+ Apuntar en este día</button></div>`;
+  $("btnAñadirDia").onclick = () => abrirEvento(null, sel, sel);
+
+  // Búsqueda
+  const cb = $("cajaBusqueda");
+  cb.hidden = !busqueda;
+  if (busqueda) {
+    const r = datos.eventos.filter(coincide).sort((a, b) => a.desde.localeCompare(b.desde));
+    cb.innerHTML = `<h3>Resultados (${r.length})</h3>` + (r.length ? r.map(e => filaEvento(e)).join("") : `<div class="vacio">No hay nada con “${esc(busqueda)}”.</div>`);
+  }
+
+  // Próximos 30 días
+  const lim = sumaDias(hoy, 30);
+  const prox = datos.eventos.filter(e => e.hasta >= hoy && e.desde <= lim).sort((a, b) => a.desde.localeCompare(b.desde));
+  $("cajaProximos").innerHTML = `<h3>Próximos 30 días</h3>` + (prox.length ? prox.map(e => {
+    const falta = diasEntre(hoy, e.desde);
+    return filaEvento(e, falta > 0 ? ` · faltan ${falta} días` : " · ahora");
+  }).join("") : `<div class="vacio">Nada en el próximo mes.</div>`);
+
+  // Resumen del año
+  const ini = iso(anio, 1, 1), fin = iso(anio, 12, 31);
+  const diasCon = t => Object.entries(mapa).filter(([, l]) => l.some(e => t.includes(e.tipo))).length;
+  const trabajos = datos.eventos.filter(e => TIPOS[e.tipo].cobro && e.hasta >= ini && e.desde <= fin);
+  const porCobrar = trabajos.filter(e => e.cobro === "PENDIENTE" || e.cobro === "FACTURADO");
+  $("cajaResumen").innerHTML = `<h3>Resumen de ${anio}</h3><div class="cifras">
+      <div class="cifra"><b>${diasCon(["TRABAJO", "FESTIVAL"])}</b><span>días trabajando</span></div>
+      <div class="cifra"><b>${trabajos.length}</b><span>trabajos y festivales</span></div>
+      <div class="cifra"><b>${diasCon(["VACACIONES"])}</b><span>días de vacaciones</span></div>
+      <div class="cifra"><b>${porCobrar.length}</b><span>por cobrar</span></div></div>` +
+    (porCobrar.length ? `<div class="pista" style="margin-top:10px">Por cobrar:</div>` + porCobrar.map(e => filaEvento(e)).join("") : "");
+
+  document.querySelectorAll("aside .evento").forEach(el => el.onclick = () => abrirEvento(datos.eventos.find(e => e.id === el.dataset.id)));
+}
+
+// ---------- seleccionar y arrastrar días ----------
+let arrastreIni = null, arrastreFin = null;
+$("meses").addEventListener("mousedown", ev => {
+  const c = ev.target.closest(".dia"); if (!c) return;
+  arrastreIni = arrastreFin = c.dataset.f;
+});
+$("meses").addEventListener("mouseover", ev => {
+  const c = ev.target.closest(".dia"); if (!c || !arrastreIni) return;
+  arrastreFin = c.dataset.f;
+  const [a, b] = [arrastreIni, arrastreFin].sort();
+  document.querySelectorAll(".dia").forEach(d => d.classList.toggle("rango", d.dataset.f >= a && d.dataset.f <= b && a !== b));
+});
+document.addEventListener("mouseup", () => {
+  if (!arrastreIni) return;
+  const [a, b] = [arrastreIni, arrastreFin].sort();
+  arrastreIni = null;
+  document.querySelectorAll(".dia.rango").forEach(d => d.classList.remove("rango"));
+  if (a === b) { sel = a; pintar(); }
+  else { sel = a; pintar(); abrirEvento(null, a, b); }
+});
+
+// ---------- ventana de evento ----------
+let tipoElegido = "TRABAJO";
+function pintarTipos() {
+  $("fTipos").innerHTML = Object.entries(TIPOS).map(([k, t]) =>
+    `<button type="button" data-t="${k}" style="--c:${t.c}" class="${k === tipoElegido ? "activo" : ""}">${t.n}</button>`).join("");
+  $("campoCobro").hidden = !TIPOS[tipoElegido].cobro;
+}
+$("fTipos").onclick = ev => { const b = ev.target.closest("button"); if (b) { tipoElegido = b.dataset.t; pintarTipos(); } };
+
+function abrirEvento(e, desde, hasta) {
+  editando = e || null;
+  $("dlgTitulo").textContent = e ? "Cambiar evento" : "Nuevo evento";
+  $("fTitulo").value = e?.titulo || "";
+  $("fDesde").value = e?.desde || desde || sel;
+  $("fHasta").value = e?.hasta || hasta || desde || sel;
+  $("fHora").value = e?.hora || "";
+  $("fLugar").value = e?.lugar || "";
+  $("fNotas").value = e?.notas || "";
+  $("fCobro").value = e?.cobro || "";
+  tipoElegido = e?.tipo || "TRABAJO";
+  $("btnBorrar").hidden = !e;
+  pintarTipos();
+  $("dlgEvento").showModal();
+  $("fTitulo").focus();
+}
+
+$("formEvento").addEventListener("submit", ev => {
+  ev.preventDefault();
+  let desde = $("fDesde").value, hasta = $("fHasta").value || desde;
+  if (hasta < desde) [desde, hasta] = [hasta, desde];
+  const e = editando || { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  Object.assign(e, {
+    titulo: $("fTitulo").value.trim(), tipo: tipoElegido, desde, hasta,
+    hora: $("fHora").value, lugar: $("fLugar").value.trim(), notas: $("fNotas").value.trim(),
+    cobro: TIPOS[tipoElegido].cobro ? $("fCobro").value : "",
+  });
+  if (!editando) datos.eventos.push(e);
+  guardar();
+  $("dlgEvento").close();
+  pintar();
+});
+$("btnCancelar").onclick = () => $("dlgEvento").close();
+$("btnBorrar").onclick = () => {
+  if (!editando || !confirm(`¿Borrar “${editando.titulo}”?`)) return;
+  datos.eventos = datos.eventos.filter(e => e !== editando);
+  guardar(); $("dlgEvento").close(); pintar();
+};
+
+// ---------- cabecera ----------
+$("ant").onclick = () => { anio--; pintar(); };
+$("sig").onclick = () => { anio++; pintar(); };
+$("btnHoy").onclick = () => { anio = +hoyLocal().slice(0, 4); sel = hoyLocal(); pintar(); irAlMes(); };
+$("btnNuevo").onclick = () => abrirEvento(null, sel, sel);
+$("buscar").oninput = ev => { busqueda = ev.target.value.trim().toLowerCase(); pintar(); };
+function irAlMes() { $("mes" + +sel.slice(5, 7))?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+
+// ---------- ajustes y copia ----------
+$("btnAjustes").onclick = () => { $("aNombre").value = datos.nombre; $("dlgAjustes").showModal(); };
+$("btnCerrarAjustes").onclick = () => { datos.nombre = $("aNombre").value.trim() || "Olatz"; guardar(); $("dlgAjustes").close(); pintar(); };
+$("btnExportar").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
+  a.download = `agenda-${(datos.nombre || "olatz").toLowerCase()}-${hoyLocal()}.json`;
+  a.click();
+};
+$("btnImportar").onclick = () => $("fichero").click();
+$("fichero").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.eventos)) throw 0;
+    if (!confirm(`La copia tiene ${d.eventos.length} eventos. Se cambiarán por los que hay ahora. ¿Seguir?`)) return;
+    datos = { nombre: d.nombre || "Olatz", eventos: d.eventos.filter(e => TIPOS[e.tipo]) };
+    guardar(); $("dlgAjustes").close(); pintar();
+  } catch { alert("Ese archivo no es una copia de la agenda."); }
+  ev.target.value = "";
+};
+$("btnBorrarTodo").onclick = () => {
+  if (!confirm("¿Borrar TODOS los eventos? No se puede deshacer (salvo con una copia guardada).")) return;
+  datos.eventos = []; guardar(); $("dlgAjustes").close(); pintar();
+};
+
+$("leyenda").innerHTML = Object.values(TIPOS).map(t => `<span style="--c:${t.c}">${t.n}</span>`).join("");
+pintar();
+irAlMes();
+
+// Para instalarla como app y que funcione sin internet (solo cuando está publicada, no al abrir el archivo)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
