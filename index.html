@@ -116,7 +116,7 @@
 <dialog id="dlgEvento">
   <form method="dialog" id="formEvento">
     <h3 id="dlgTitulo">Nuevo evento</h3>
-    <div class="campo"><label>Qué es</label><input id="fTitulo" required placeholder="Ej.: Festival BBK Live, Rodaje con productora X…"></div>
+    <div class="campo"><label>Qué es (opcional)</label><input id="fTitulo" placeholder="Ej.: Festival BBK Live, Rodaje con productora X…"></div>
     <div class="campo"><label>Tipo</label><div class="tipos" id="fTipos"></div></div>
     <div class="fila">
       <div class="campo"><label>Desde</label><input type="date" id="fDesde" required></div>
@@ -306,7 +306,8 @@ $("fTipos").onclick = ev => { const b = ev.target.closest("button"); if (b) { ti
 function abrirEvento(e, desde, hasta) {
   editando = e || null;
   $("dlgTitulo").textContent = e ? "Cambiar evento" : "Nuevo evento";
-  $("fTitulo").value = e?.titulo || "";
+  // si el nombre es solo el tipo, el campo sale vacío (así, si cambia de tipo, cambia también el nombre)
+  $("fTitulo").value = e && e.titulo !== TIPOS[e.tipo].n ? e.titulo : "";
   $("fDesde").value = e?.desde || desde || sel;
   $("fHasta").value = e?.hasta || hasta || desde || sel;
   $("fHora").value = e?.hora || "";
@@ -326,7 +327,8 @@ $("formEvento").addEventListener("submit", ev => {
   if (hasta < desde) [desde, hasta] = [hasta, desde];
   const e = editando || { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
   Object.assign(e, {
-    titulo: $("fTitulo").value.trim(), tipo: tipoElegido, desde, hasta,
+    // si no escribe nada, se llama como el tipo ("Vacaciones", "Festival"…)
+    titulo: $("fTitulo").value.trim() || TIPOS[tipoElegido].n, tipo: tipoElegido, desde, hasta,
     hora: $("fHora").value, lugar: $("fLugar").value.trim(), notas: $("fNotas").value.trim(),
     cobro: TIPOS[tipoElegido].cobro ? $("fCobro").value : "",
   });
